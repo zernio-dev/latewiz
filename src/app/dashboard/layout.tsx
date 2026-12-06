@@ -17,13 +17,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { getAvatarUrl } from "@/lib/avatar";
 import { Logo, ErrorBoundary } from "@/components/shared";
 import {
   LayoutDashboard,
   PenSquare,
   Calendar,
   Users,
+  UserRound,
   ListOrdered,
   Settings,
   Moon,
@@ -260,12 +260,10 @@ export default function DashboardLayout({
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-8 w-8 p-0">
-                  <img
-                    src={getAvatarUrl(apiKey || "user", "bottts")}
-                    alt="User avatar"
-                    className="h-7 w-7 rounded-full"
-                  />
+                <Button variant="ghost" size="icon" className="h-8 w-8 p-0" aria-label="Account menu">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-muted">
+                    <UserRound aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
+                  </span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
