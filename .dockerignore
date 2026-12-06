@@ -1,0 +1,11 @@
+# Credentials belong in the runtime environment, not the build context.
+**/.env*
+**/.npmrc
+**/*.pem
+**/*.key
+
+# Exclude local tooling state and generated output.
+.git
+**/node_modules
+**/.next
+coverage
