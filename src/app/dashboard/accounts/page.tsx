@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import type { GetAllAccountsHealthResponse } from "@getlatedev/node";
 import { toast } from "sonner";
 import {
   useAccounts,
@@ -33,6 +34,8 @@ import { ConnectPlatformGrid } from "./_components/connect-platform-grid";
 import { getPlatformName, type Platform } from "@/lib/late-api";
 import { Users, Plus, Loader2, AlertCircle, RefreshCw, Trash2 } from "lucide-react";
 
+type AccountHealth = NonNullable<GetAllAccountsHealthResponse["accounts"]>[number];
+
 export default function AccountsPage() {
   const [showConnectDialog, setShowConnectDialog] = useState(false);
   const [accountToDelete, setAccountToDelete] = useState<string | null>(null);
@@ -47,8 +50,8 @@ export default function AccountsPage() {
 
   const accounts = (accountsData?.accounts || []) as any[];
   const healthMap = useMemo(
-    () => new Map<string, any>(
-      healthData?.accounts?.map((a: any) => [a.accountId, a] as [string, any]) || []
+    () => new Map<string | undefined, AccountHealth>(
+      healthData?.accounts?.map((account: AccountHealth) => [account.accountId, account] as const) || []
     ),
     [healthData]
   );
@@ -112,7 +115,7 @@ export default function AccountsPage() {
           ) : (
             accounts.map((account: any) => {
               const health = healthMap.get(account._id);
-              const needsReconnect = health?.status === "needs_reconnect";
+              const needsReconnect = health?.needsReconnect === true;
 
               return (
                 <div
