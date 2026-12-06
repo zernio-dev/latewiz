@@ -73,7 +73,7 @@ docker run -p 3000:3000 -e LATE_API_KEY=sk_... latewiz
 1. Sign up at [zernio.com](https://zernio.com)
 2. Go to [API Keys](https://zernio.com/dashboard/api-keys)
 3. Create a new API key
-4. Copy the key (starts with `sk_`)
+4. Copy the key (starts with `sk_` or `zrk_`)
 
 ## Tech Stack
 
