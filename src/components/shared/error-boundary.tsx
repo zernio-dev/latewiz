@@ -4,6 +4,7 @@ import { Component, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertTriangle, RefreshCw } from "lucide-react";
+import { useLanguage } from "@/hooks/use-language";
 
 interface Props {
   children: ReactNode;
@@ -44,41 +45,43 @@ export class ErrorBoundary extends Component<Props, State> {
         return this.props.fallback;
       }
 
-      return (
-        <div className="flex min-h-[400px] items-center justify-center p-4">
-          <Card className="max-w-md">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-destructive">
-                <AlertTriangle className="h-5 w-5" />
-                Something went wrong
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                An error occurred while loading this section. Please try again.
-              </p>
-              {this.state.error && (
-                <details className="rounded-lg bg-muted p-3 text-xs">
-                  <summary className="cursor-pointer font-medium">
-                    Error details
-                  </summary>
-                  <pre className="mt-2 overflow-auto whitespace-pre-wrap break-words">
-                    {this.state.error.message}
-                  </pre>
-                </details>
-              )}
-              <Button onClick={this.handleRetry} className="w-full">
-                <RefreshCw className="mr-2 h-4 w-4" />
-                Try Again
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
-      );
+      return <ErrorFallback error={this.state.error} onRetry={this.handleRetry} />;
     }
 
     return this.props.children;
   }
+}
+
+function ErrorFallback({ error, onRetry }: { error: Error | null; onRetry: () => void }) {
+  const { messages: { errors } } = useLanguage();
+
+  return (
+    <div className="flex min-h-[400px] items-center justify-center p-4">
+      <Card className="max-w-md">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-destructive">
+            <AlertTriangle className="h-5 w-5" />
+            {errors.title}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-sm text-muted-foreground">{errors.description}</p>
+          {error && (
+            <details className="rounded-lg bg-muted p-3 text-xs">
+              <summary className="cursor-pointer font-medium">{errors.details}</summary>
+              <pre className="mt-2 overflow-auto whitespace-pre-wrap break-words">
+                {error.message}
+              </pre>
+            </details>
+          )}
+          <Button onClick={onRetry} className="w-full">
+            <RefreshCw className="mr-2 h-4 w-4" />
+            {errors.tryAgain}
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
 }
 
 /**
@@ -93,21 +96,23 @@ interface QueryErrorStateProps {
 export function QueryErrorState({
   error,
   onRetry,
-  message = "Failed to load data",
+  message,
 }: QueryErrorStateProps) {
+  const { messages: { common, errors } } = useLanguage();
+
   return (
     <div className="flex flex-col items-center justify-center py-8 text-center">
       <AlertTriangle className="h-12 w-12 text-destructive/50" />
-      <p className="mt-4 font-medium text-destructive">{message}</p>
+      <p className="mt-4 font-medium text-destructive">{message ?? errors.loadFailed}</p>
       {error && (
         <p className="mt-1 text-sm text-muted-foreground">
-          {error.message || "An unexpected error occurred"}
+          {error.message || errors.unexpected}
         </p>
       )}
       {onRetry && (
         <Button variant="outline" size="sm" className="mt-4" onClick={onRetry}>
           <RefreshCw className="mr-2 h-4 w-4" />
-          Retry
+          {common.retry}
         </Button>
       )}
     </div>

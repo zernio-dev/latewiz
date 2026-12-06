@@ -11,6 +11,7 @@ import { isYesterday } from "date-fns/isYesterday";
 import { PlatformIcon } from "@/components/shared/platform-icon";
 import { PostStatusBadge } from "@/components/posts";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/hooks/use-language";
 import type { Platform } from "@/lib/late-api";
 import { Clock, Video } from "lucide-react";
 
@@ -18,17 +19,10 @@ interface Post {
   _id: string;
   content: string;
   scheduledFor?: string;
-  status: "draft" | "scheduled" | "publishing" | "published" | "failed";
+  status: "draft" | "scheduled" | "publishing" | "published" | "failed" | "partial";
   platforms: Array<{ platform: string }>;
   mediaItems?: Array<{ type: "image" | "video"; url: string }>;
 }
-
-const formatDayHeader = (date: Date) => {
-  if (isToday(date)) return "Today";
-  if (isTomorrow(date)) return "Tomorrow";
-  if (isYesterday(date)) return "Yesterday";
-  return format(date, "EEEE, MMMM d");
-};
 
 interface CalendarListProps {
   currentDate: Date;
@@ -41,6 +35,15 @@ export function CalendarList({
   posts,
   onPostClick,
 }: CalendarListProps) {
+  const { messages: { calendar, common, post: postMessages }, dateLocale, dateFormat } = useLanguage();
+
+  function formatDayHeader(date: Date) {
+    if (isToday(date)) return common.today;
+    if (isTomorrow(date)) return calendar.tomorrow;
+    if (isYesterday(date)) return calendar.yesterday;
+    return format(date, dateFormat.dayHeader, { locale: dateLocale });
+  }
+
   // Group posts by date, filtered to current month
   const groupedPosts = useMemo(() => {
     const monthStart = startOfMonth(currentDate);
@@ -82,10 +85,10 @@ export function CalendarList({
       <div className="flex flex-col items-center justify-center py-12 text-center">
         <Clock className="h-12 w-12 text-muted-foreground/50" />
         <p className="mt-4 text-sm font-medium text-muted-foreground">
-          No posts scheduled for {format(currentDate, "MMMM yyyy")}
+          {calendar.noPosts(format(currentDate, "LLLL yyyy", { locale: dateLocale }))}
         </p>
         <p className="mt-1 text-xs text-muted-foreground/70">
-          Create a post to see it here
+          {calendar.createPostHint}
         </p>
       </div>
     );
@@ -112,7 +115,7 @@ export function CalendarList({
                 {formatDayHeader(date)}
               </span>
               <span className="text-xs text-muted-foreground">
-                {dayPosts.length} {dayPosts.length === 1 ? "post" : "posts"}
+                {calendar.postCount(dayPosts.length)}
               </span>
             </div>
           </div>
@@ -150,7 +153,7 @@ export function CalendarList({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
                     <p className="line-clamp-2 text-sm">
-                      {post.content || "(No content)"}
+                      {post.content || postMessages.noContent}
                     </p>
                     <PostStatusBadge status={post.status} />
                   </div>
@@ -159,7 +162,7 @@ export function CalendarList({
                     {/* Time */}
                     <span className="flex items-center gap-1 text-xs text-muted-foreground">
                       <Clock className="h-3 w-3" />
-                      {format(parseISO(post.scheduledFor!), "h:mm a")}
+                      {format(parseISO(post.scheduledFor!), "p", { locale: dateLocale })}
                     </span>
 
                     {/* Platforms */}

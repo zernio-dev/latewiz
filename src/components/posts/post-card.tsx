@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { PlatformIcon } from "@/components/shared/platform-icon";
+import { useLanguage } from "@/hooks/use-language";
 import { cn } from "@/lib/utils";
 import type { Platform } from "@/lib/late-api";
 import {
@@ -35,7 +36,7 @@ interface Post {
     platformPostUrl?: string;
   }>;
   scheduledFor?: string;
-  status: "draft" | "scheduled" | "publishing" | "published" | "failed";
+  status: "draft" | "scheduled" | "publishing" | "published" | "failed" | "partial";
   createdAt: string;
 }
 
@@ -54,6 +55,7 @@ export function PostCard({
   onRetry,
   compact = false,
 }: PostCardProps) {
+  const { messages: { common, post: postMessages }, dateLocale, dateFormat } = useLanguage();
   const hasMedia = post.mediaItems && post.mediaItems.length > 0;
   const imageCount = post.mediaItems?.filter((m) => m.type === "image").length || 0;
   const videoCount = post.mediaItems?.filter((m) => m.type === "video").length || 0;
@@ -86,7 +88,7 @@ export function PostCard({
       <div className="p-4">
         {/* Content */}
         <p className={`text-sm ${compact ? "line-clamp-2" : "line-clamp-3"}`}>
-          {post.content || "(No content)"}
+          {post.content || postMessages.noContent}
         </p>
 
         {/* Media indicators for compact */}
@@ -117,7 +119,7 @@ export function PostCard({
         {post.scheduledFor && (
           <div className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
             <Calendar className="h-3 w-3" />
-            {format(parseISO(post.scheduledFor), "MMM d, yyyy 'at' h:mm a")}
+            {format(parseISO(post.scheduledFor), dateFormat.scheduledPost, { locale: dateLocale })}
           </div>
         )}
 
@@ -127,12 +129,12 @@ export function PostCard({
             {post.status === "failed" && onRetry && (
               <Button variant="outline" size="sm" onClick={() => onRetry(post._id)}>
                 <RefreshCw className="mr-1.5 h-3 w-3" />
-                Retry
+                {common.retry}
               </Button>
             )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Post actions">
+                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={postMessages.actions}>
                   <MoreHorizontal className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
@@ -140,7 +142,7 @@ export function PostCard({
                 {onEdit && post.status !== "published" && (
                   <DropdownMenuItem onClick={() => onEdit(post._id)}>
                     <Pencil className="mr-2 h-4 w-4" />
-                    Edit
+                    {common.edit}
                   </DropdownMenuItem>
                 )}
                 {post.status === "published" && post.platforms[0]?.platformPostUrl && (
@@ -151,7 +153,7 @@ export function PostCard({
                       rel="noopener noreferrer"
                     >
                       <ExternalLink className="mr-2 h-4 w-4" />
-                      View Post
+                      {postMessages.view}
                     </a>
                   </DropdownMenuItem>
                 )}
@@ -161,7 +163,7 @@ export function PostCard({
                     className="text-destructive"
                   >
                     <Trash2 className="mr-2 h-4 w-4" />
-                    Delete
+                    {common.delete}
                   </DropdownMenuItem>
                 )}
               </DropdownMenuContent>
@@ -214,20 +216,22 @@ interface PostStatusBadgeProps {
   status: Post["status"];
 }
 
-export function PostStatusBadge({ status }: PostStatusBadgeProps) {
-  const config: Record<Post["status"], { variant: "default" | "secondary" | "destructive" | "outline"; label: string; className?: string }> = {
-    draft: { variant: "outline", label: "Draft" },
-    scheduled: { variant: "secondary", label: "Scheduled", className: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300" },
-    publishing: { variant: "secondary", label: "Publishing", className: "bg-yellow-100 text-yellow-700 dark:bg-yellow-950 dark:text-yellow-300" },
-    published: { variant: "secondary", label: "Published", className: "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300" },
-    failed: { variant: "destructive", label: "Failed" },
-  };
+const statusStyles: Record<Post["status"], { variant: "secondary" | "destructive" | "outline"; className?: string }> = {
+  draft: { variant: "outline" },
+  scheduled: { variant: "secondary", className: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300" },
+  publishing: { variant: "secondary", className: "bg-yellow-100 text-yellow-700 dark:bg-yellow-950 dark:text-yellow-300" },
+  published: { variant: "secondary", className: "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300" },
+  failed: { variant: "destructive" },
+  partial: { variant: "secondary", className: "bg-yellow-100 text-yellow-700 dark:bg-yellow-950 dark:text-yellow-300" },
+};
 
-  const { variant, label, className } = config[status];
+export function PostStatusBadge({ status }: PostStatusBadgeProps) {
+  const { messages } = useLanguage();
+  const { variant, className } = statusStyles[status];
 
   return (
-    <Badge variant={variant} className={cn("text-xs capitalize", className)}>
-      {label}
+    <Badge variant={variant} className={cn("text-xs", className)}>
+      {messages.post.status[status]}
     </Badge>
   );
 }
@@ -238,6 +242,7 @@ interface PostListItemProps {
 }
 
 export function PostListItem({ post, onClick }: PostListItemProps) {
+  const { messages } = useLanguage();
   const content = (
     <div className="flex w-full items-start gap-3">
       {post.mediaItems?.[0] && (
@@ -257,7 +262,7 @@ export function PostListItem({ post, onClick }: PostListItemProps) {
         </div>
       )}
       <div className="flex-1 overflow-hidden">
-        <p className="truncate text-sm">{post.content || "(No content)"}</p>
+        <p className="truncate text-sm">{post.content || messages.post.noContent}</p>
         <div className="mt-1 flex items-center gap-2">
           <PlatformIcons platforms={post.platforms} max={3} size="xs" />
           <PostStatusBadge status={post.status} />

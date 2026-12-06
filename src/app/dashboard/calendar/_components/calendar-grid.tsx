@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import type { Locale } from "date-fns";
 import { format } from "date-fns/format";
 import { startOfMonth } from "date-fns/startOfMonth";
 import { endOfMonth } from "date-fns/endOfMonth";
@@ -11,6 +12,7 @@ import { isSameMonth } from "date-fns/isSameMonth";
 import { parseISO } from "date-fns/parseISO";
 import { isToday } from "date-fns/isToday";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/hooks/use-language";
 
 interface Post {
   _id: string;
@@ -38,8 +40,33 @@ const getStatusStyles = (status: string) => {
 
 const isWeekend = (date: Date) => [0, 6].includes(date.getDay());
 
+export function getCalendarDays(date: Date, locale: Locale) {
+  const start = startOfWeek(startOfMonth(date), { locale });
+  const end = endOfWeek(endOfMonth(date), { locale });
+  return eachDayOfInterval({ start, end });
+}
+
+export function CalendarWeekdays({ days }: { days: Date[] }) {
+  const { dateLocale } = useLanguage();
+
+  return (
+    <div className="grid grid-cols-7 border-b border-border">
+      {days.slice(0, 7).map((day) => (
+        <div
+          key={day.getTime()}
+          className="px-2 py-2 text-center text-xs font-medium text-muted-foreground sm:py-3 sm:text-sm"
+        >
+          <span className="hidden sm:inline">{format(day, "EEE", { locale: dateLocale })}</span>
+          <span className="sm:hidden">{format(day, "EEEEEE", { locale: dateLocale })}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 interface CalendarGridProps {
   currentDate: Date;
+  days: Date[];
   posts: Post[];
   onPostClick: (postId: string) => void;
   onDayClick: (date: Date) => void;
@@ -47,18 +74,12 @@ interface CalendarGridProps {
 
 export function CalendarGrid({
   currentDate,
+  days,
   posts,
   onPostClick,
   onDayClick,
 }: CalendarGridProps) {
-  const days = useMemo(() => {
-    const monthStart = startOfMonth(currentDate);
-    const monthEnd = endOfMonth(currentDate);
-    const calendarStart = startOfWeek(monthStart);
-    const calendarEnd = endOfWeek(monthEnd);
-
-    return eachDayOfInterval({ start: calendarStart, end: calendarEnd });
-  }, [currentDate]);
+  const { messages: { calendar, post: postMessages } } = useLanguage();
 
   const postsByDate = useMemo(() => {
     const map = new Map<string, Post[]>();
@@ -72,24 +93,10 @@ export function CalendarGrid({
     return map;
   }, [posts]);
 
-  const weekDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const weekDaysShort = ["S", "M", "T", "W", "T", "F", "S"];
-
   return (
     <div className="rounded-lg border border-border bg-card overflow-x-auto">
       <div className="min-w-[500px]">
-        {/* Week day headers */}
-        <div className="grid grid-cols-7 border-b border-border">
-          {weekDays.map((day, i) => (
-            <div
-              key={day}
-              className="px-2 py-2 text-center text-xs font-medium text-muted-foreground sm:py-3 sm:text-sm"
-            >
-              <span className="hidden sm:inline">{day}</span>
-              <span className="sm:hidden">{weekDaysShort[i]}</span>
-            </div>
-          ))}
-        </div>
+        <CalendarWeekdays days={days} />
 
         {/* Calendar grid */}
         <div className="grid grid-cols-7">
@@ -149,12 +156,12 @@ export function CalendarGrid({
                           className="h-3 w-3 rounded object-cover flex-shrink-0 sm:h-4 sm:w-4"
                         />
                       )}
-                      <span className="flex-1 truncate">{post.content || "(No content)"}</span>
+                      <span className="flex-1 truncate">{post.content || postMessages.noContent}</span>
                     </button>
                   ))}
                   {dayPosts.length > 2 && (
                     <p className="px-1 text-[10px] text-muted-foreground sm:text-xs">
-                      +{dayPosts.length - 2} more
+                      {calendar.morePosts(dayPosts.length - 2)}
                     </p>
                   )}
                 </div>

@@ -8,6 +8,7 @@ import { subMonths } from "date-fns/subMonths";
 import { startOfMonth } from "date-fns/startOfMonth";
 import { endOfMonth } from "date-fns/endOfMonth";
 import { useCalendarPosts, useDeletePost } from "@/hooks";
+import { useLanguage } from "@/hooks/use-language";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,7 +29,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { PostCard } from "@/components/posts";
-import { CalendarGrid } from "./_components/calendar-grid";
+import { QueryErrorState } from "@/components/shared";
+import { CalendarGrid, CalendarWeekdays, getCalendarDays } from "./_components/calendar-grid";
 import { CalendarList } from "./_components/calendar-list";
 import {
   ChevronLeft,
@@ -44,6 +46,7 @@ import { toast } from "sonner";
 type ViewMode = "list" | "grid";
 
 export default function CalendarPage() {
+  const { messages: { calendar, common, navigation }, dateLocale } = useLanguage();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const [postToDelete, setPostToDelete] = useState<string | null>(null);
@@ -61,8 +64,9 @@ export default function CalendarPage() {
   const dateFrom = format(subMonths(startOfMonth(currentDate), 1), "yyyy-MM-dd");
   const dateTo = format(addMonths(endOfMonth(currentDate), 1), "yyyy-MM-dd");
 
-  const { data: postsData, isLoading } = useCalendarPosts(dateFrom, dateTo);
+  const { data: postsData, isLoading, isError, error, refetch } = useCalendarPosts(dateFrom, dateTo);
   const posts = useMemo(() => (postsData?.posts || []) as any[], [postsData?.posts]);
+  const days = useMemo(() => getCalendarDays(currentDate, dateLocale), [currentDate, dateLocale]);
 
   const selectedPost = useMemo(
     () => posts.find((p: any) => p._id === selectedPostId),
@@ -77,11 +81,11 @@ export default function CalendarPage() {
     if (!postToDelete) return;
     try {
       await deleteMutation.mutateAsync(postToDelete);
-      toast.success("Post deleted");
+      toast.success(calendar.postDeleted);
       setPostToDelete(null);
       setSelectedPostId(null);
     } catch {
-      toast.error("Failed to delete post");
+      toast.error(calendar.deleteFailed);
     }
   };
 
@@ -109,10 +113,8 @@ export default function CalendarPage() {
     <div className="mx-auto max-w-4xl space-y-4 sm:space-y-6">
       {/* Page header */}
       <div>
-        <h1 className="text-xl sm:text-2xl font-bold">Calendar</h1>
-        <p className="text-muted-foreground">
-          View and manage your scheduled posts.
-        </p>
+        <h1 className="text-xl sm:text-2xl font-bold">{navigation.calendar}</h1>
+        <p className="text-muted-foreground">{calendar.description}</p>
       </div>
 
       {/* Month Navigation */}
@@ -120,17 +122,17 @@ export default function CalendarPage() {
         <CardContent className="py-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="icon" className="h-8 w-8" onClick={handlePrevMonth}>
+              <Button variant="outline" size="icon" className="h-8 w-8" onClick={handlePrevMonth} aria-label={calendar.previousMonth}>
                 <ChevronLeft className="h-4 w-4" />
               </Button>
               <h2 className="min-w-32 text-center text-base font-semibold sm:min-w-36">
-                {format(currentDate, "MMMM yyyy")}
+                {format(currentDate, "LLLL yyyy", { locale: dateLocale })}
               </h2>
-              <Button variant="outline" size="icon" className="h-8 w-8" onClick={handleNextMonth}>
+              <Button variant="outline" size="icon" className="h-8 w-8" onClick={handleNextMonth} aria-label={calendar.nextMonth}>
                 <ChevronRight className="h-4 w-4" />
               </Button>
               <Button variant="outline" size="sm" className="hidden h-8 sm:inline-flex" onClick={handleToday}>
-                Today
+                {common.today}
               </Button>
             </div>
 
@@ -142,6 +144,8 @@ export default function CalendarPage() {
                   size="sm"
                   className="h-7 px-2"
                   onClick={() => setViewMode("list")}
+                  aria-label={calendar.listView}
+                  aria-pressed={viewMode === "list"}
                 >
                   <List className="h-4 w-4" />
                 </Button>
@@ -150,6 +154,8 @@ export default function CalendarPage() {
                   size="sm"
                   className="h-7 px-2"
                   onClick={() => setViewMode("grid")}
+                  aria-label={calendar.gridView}
+                  aria-pressed={viewMode === "grid"}
                 >
                   <Grid3X3 className="h-4 w-4" />
                 </Button>
@@ -157,16 +163,16 @@ export default function CalendarPage() {
 
               {/* Stats badges - hidden on mobile */}
               <Badge variant="outline" className="hidden text-xs bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800 sm:inline-flex">
-                {scheduledCount} scheduled
+                {calendar.scheduledCount(scheduledCount)}
               </Badge>
               <Badge variant="outline" className="hidden text-xs bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-300 border-green-200 dark:border-green-800 sm:inline-flex">
-                {publishedCount} published
+                {calendar.publishedCount(publishedCount)}
               </Badge>
 
               <Button size="sm" className="h-8" asChild>
-                <Link href="/dashboard/compose">
+                <Link href="/dashboard/compose" aria-label={calendar.newPost}>
                   <Plus className="h-4 w-4 sm:mr-1.5" />
-                  <span className="hidden sm:inline">New Post</span>
+                  <span className="hidden sm:inline">{calendar.newPost}</span>
                 </Link>
               </Button>
             </div>
@@ -183,20 +189,21 @@ export default function CalendarPage() {
             ) : (
               <List className="h-4 w-4" />
             )}
-            {format(currentDate, "MMMM")} Schedule
+            {calendar.monthSchedule(format(currentDate, "LLLL", { locale: dateLocale }))}
           </CardTitle>
           <CardDescription>
-            {viewMode === "grid"
-              ? "Click on a post to view details or a day to create a new post."
-              : "Tap a post to view details."}
+            {viewMode === "grid" ? calendar.gridDescription : calendar.listDescription}
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
           {isLoading ? (
-            viewMode === "grid" ? <CalendarSkeleton /> : <ListSkeleton />
+            viewMode === "grid" ? <CalendarSkeleton days={days} /> : <ListSkeleton />
+          ) : isError && !postsData ? (
+            <QueryErrorState error={error} message={calendar.loadFailed} onRetry={() => refetch()} />
           ) : viewMode === "grid" ? (
             <CalendarGrid
               currentDate={currentDate}
+              days={days}
               posts={posts}
               onPostClick={setSelectedPostId}
               onDayClick={(date) => {
@@ -218,9 +225,9 @@ export default function CalendarPage() {
         open={!!selectedPostId}
         onOpenChange={() => setSelectedPostId(null)}
       >
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg" aria-describedby={undefined}>
           <DialogHeader>
-            <DialogTitle>Post Details</DialogTitle>
+            <DialogTitle>{calendar.postDetails}</DialogTitle>
           </DialogHeader>
           {selectedPost && (
             <PostCard
@@ -240,14 +247,11 @@ export default function CalendarPage() {
       <AlertDialog open={!!postToDelete} onOpenChange={() => setPostToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Post</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to delete this post? This action cannot be
-              undone.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{calendar.deletePost}</AlertDialogTitle>
+            <AlertDialogDescription>{calendar.deleteConfirmation}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{common.cancel}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
@@ -255,7 +259,7 @@ export default function CalendarPage() {
               {deleteMutation.isPending && (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               )}
-              Delete
+              {common.delete}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -264,31 +268,18 @@ export default function CalendarPage() {
   );
 }
 
-function CalendarSkeleton() {
-  const weekDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
+function CalendarSkeleton({ days }: { days: Date[] }) {
   return (
     <div className="animate-pulse">
-      {/* Week day headers */}
-      <div className="grid grid-cols-7 border-b border-border">
-        {weekDays.map((day) => (
-          <div
-            key={day}
-            className="px-2 py-3 text-center text-sm font-medium text-muted-foreground"
-          >
-            {day}
-          </div>
-        ))}
-      </div>
+      <CalendarWeekdays days={days} />
 
-      {/* Calendar grid skeleton - 5 rows of 7 days */}
       <div className="grid grid-cols-7">
-        {Array.from({ length: 35 }).map((_, index) => (
+        {days.map((day, index) => (
           <div
-            key={index}
+            key={day.getTime()}
             className={`min-h-24 border-b border-r border-border p-1 ${
               index % 7 === 6 ? "border-r-0" : ""
-            } ${index >= 28 ? "border-b-0" : ""}`}
+            } ${index >= days.length - 7 ? "border-b-0" : ""}`}
           >
             <div className="flex items-center justify-between">
               <div className="h-7 w-7 rounded-full bg-muted" />
