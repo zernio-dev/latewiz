@@ -1,3 +1,6 @@
+import { formatISO } from "date-fns";
+import { toZonedTime, fromZonedTime, format as formatTz } from "date-fns-tz";
+
 /**
  * Common IANA timezones for quick selection.
  * Covers major regions and population centers.
@@ -125,8 +128,47 @@ export function formatTimezoneDisplay(timezone: string): string {
   }
 }
 
+/**
+ * Calendar date at an instant in the selected time zone, as YYYY-MM-DD.
+ */
+export function getDateInTimezone(instant: Date, timeZone: string): string {
+  const fields = new Intl.DateTimeFormat("en", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(instant);
+
+  const field = (type: Intl.DateTimeFormatPartTypes) =>
+    fields.find((part) => part.type === type)?.value;
+
+  return `${field("year")}-${field("month")}-${field("day")}`;
+}
+
+/**
+ * Resolve a calendar selection and clock time without using the browser's zone
+ * to interpret the clock. Reject wall times skipped by a daylight-saving change.
+ */
+export function resolveScheduledTime(date: Date, time: string, timeZone: string): Date | undefined {
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time) || !isValidTimezone(timeZone)) {
+    return;
+  }
+
+  const calendarDate = formatISO(date, { representation: "date" });
+  const instant = fromZonedTime(`${calendarDate}T${time}:00`, timeZone);
+  const clockTime = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(instant);
+
+  if (getDateInTimezone(instant, timeZone) === calendarDate && clockTime === time) {
+    return instant;
+  }
+}
+
 // Import and re-export date-fns-tz utilities for timezone-aware date formatting
-import { toZonedTime, fromZonedTime, format as formatTz } from "date-fns-tz";
 export { toZonedTime, fromZonedTime, formatTz };
 
 /**

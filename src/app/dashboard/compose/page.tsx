@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useCreatePost, useAccounts, useCurrentProfileId, type UploadedMedia } from "@/hooks";
 import { useAppStore } from "@/stores";
+import { resolveScheduledTime } from "@/lib/timezones";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -47,7 +48,8 @@ export default function ComposePage() {
   const canSubmit =
     selectedAccountIds.length > 0 &&
     (content.trim() || media.length > 0) &&
-    !createPostMutation.isPending;
+    !createPostMutation.isPending &&
+    (scheduleType !== "scheduled" || (scheduledDate && scheduledTime));
 
   const handleSubmit = async () => {
     if (!canSubmit || !profileId) return;
@@ -55,10 +57,18 @@ export default function ComposePage() {
     try {
       // Build scheduled time if applicable
       let scheduledFor: string | undefined;
-      if (scheduleType === "scheduled" && scheduledDate) {
-        const [hours, minutes] = scheduledTime.split(":").map(Number);
-        const scheduled = new Date(scheduledDate);
-        scheduled.setHours(hours, minutes, 0, 0);
+      if (scheduleType === "scheduled") {
+        if (!scheduledDate) return;
+
+        const scheduled = resolveScheduledTime(scheduledDate, scheduledTime, timezone);
+        if (!scheduled) {
+          toast.error("Choose a valid date and time in the selected time zone.");
+          return;
+        }
+        if (scheduled.getTime() <= Date.now()) {
+          toast.error("Choose a future date and time.");
+          return;
+        }
         scheduledFor = scheduled.toISOString();
       }
 

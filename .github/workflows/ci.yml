@@ -30,6 +30,9 @@ jobs:
       - name: Type check
         run: npx tsc --noEmit
 
+      - name: Test scheduling
+        run: npm test
+
   build:
     name: Build
     runs-on: ubuntu-latest

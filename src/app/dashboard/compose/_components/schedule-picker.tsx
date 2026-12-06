@@ -1,6 +1,7 @@
 "use client";
 
-import { format } from "date-fns/format";
+import { format, formatISO } from "date-fns";
+import { getDateInTimezone } from "@/lib/timezones";
 import { toZonedTime, format as formatTz } from "date-fns-tz";
 import { useAppStore } from "@/stores";
 import { useNextQueueSlot } from "@/hooks";
@@ -37,6 +38,7 @@ export function SchedulePicker({
 }: SchedulePickerProps) {
   const { timezone } = useAppStore();
   const { data: nextSlotData } = useNextQueueSlot();
+  const today = getDateInTimezone(new Date(), timezone);
 
   const scheduleOptions = [
     {
@@ -160,7 +162,7 @@ export function SchedulePicker({
                   mode="single"
                   selected={scheduledDate}
                   onSelect={onDateChange}
-                  disabled={(date) => date < new Date()}
+                  disabled={(date) => formatISO(date, { representation: "date" }) < today}
                   initialFocus
                 />
               </PopoverContent>
