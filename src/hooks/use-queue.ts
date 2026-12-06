@@ -289,18 +289,27 @@ export function useUpdateQueue() {
       if (!targetProfileId) throw new Error("No profile selected");
 
       // We need to get the current queue to preserve existing values
-      const { data: current } = await late.queue.listQueueSlots({
+      const { data: current, error: readError } = await late.queue.listQueueSlots({
         query: { profileId: targetProfileId, queueId },
       });
-      const currentSchedule = (current as { schedule?: QueueSchedule })?.schedule;
+      if (readError) throw readError;
+
+      const currentSchedule = current && "schedule" in current ? current.schedule : undefined;
+      if (!currentSchedule) throw new Error("Queue schedule not found");
+
+      const nextTimezone = timezone ?? currentSchedule.timezone;
+      const nextSlots = slots ?? currentSchedule.slots;
+      if (!nextTimezone || !Array.isArray(nextSlots)) {
+        throw new Error("Queue schedule is missing its time zone or slots");
+      }
 
       const { data, error } = await late.queue.updateQueueSlot({
         body: {
           profileId: targetProfileId,
           queueId,
-          name: name ?? currentSchedule?.name,
-          timezone: timezone ?? currentSchedule?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
-          slots: slots ?? currentSchedule?.slots ?? [],
+          name: name ?? currentSchedule.name,
+          timezone: nextTimezone,
+          slots: nextSlots,
           active,
           setAsDefault,
         },
