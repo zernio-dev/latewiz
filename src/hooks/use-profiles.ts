@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLate } from "./use-late";
-import { useAppStore } from "@/stores";
+import { useAppStore, useAuthStore } from "@/stores";
 import { useEffect } from "react";
 
 export const profileKeys = {
@@ -13,7 +13,7 @@ export const profileKeys = {
  */
 export function useProfiles() {
   const late = useLate();
-  const { defaultProfileId, setDefaultProfileId } = useAppStore();
+  const sessionVersion = useAuthStore((state) => state.sessionVersion);
 
   const query = useQuery({
     queryKey: profileKeys.all,
@@ -26,12 +26,20 @@ export function useProfiles() {
     enabled: !!late,
   });
 
-  // Auto-set default profile if not set
+  const profiles = query.data?.profiles as { _id: string }[] | undefined;
   useEffect(() => {
-    if (query.data?.profiles?.length && !defaultProfileId) {
-      setDefaultProfileId(query.data.profiles[0]._id);
+    if (!profiles || useAuthStore.getState().sessionVersion !== sessionVersion) {
+      return;
     }
-  }, [query.data, defaultProfileId, setDefaultProfileId]);
+
+    const { defaultProfileId, setDefaultProfileId } = useAppStore.getState();
+    if (!profiles.some((profile) => profile._id === defaultProfileId)) {
+      const firstProfileId = profiles[0]?._id ?? null;
+      if (firstProfileId !== defaultProfileId) {
+        setDefaultProfileId(firstProfileId);
+      }
+    }
+  }, [profiles, sessionVersion]);
 
   return query;
 }
@@ -40,9 +48,10 @@ export function useProfiles() {
  * Hook to get the current profile ID (from store or first profile)
  */
 export function useCurrentProfileId(): string | undefined {
-  const { defaultProfileId } = useAppStore();
+  const defaultProfileId = useAppStore((state) => state.defaultProfileId);
   const { data } = useProfiles();
-  return defaultProfileId || data?.profiles?.[0]?._id;
+  const profiles = data?.profiles as { _id: string }[] | undefined;
+  return (profiles?.find((profile) => profile._id === defaultProfileId) ?? profiles?.[0])?._id;
 }
 
 /**

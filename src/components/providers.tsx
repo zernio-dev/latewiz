@@ -22,7 +22,13 @@ function HydrationGate({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-export function Providers({ children }: { children: React.ReactNode }) {
+function SessionQueryProvider({
+  children,
+  sessionVersion,
+}: {
+  children: React.ReactNode;
+  sessionVersion: number;
+}) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -35,17 +41,33 @@ export function Providers({ children }: { children: React.ReactNode }) {
       })
   );
 
+  useEffect(() => {
+    return () => {
+      if (useAuthStore.getState().sessionVersion !== sessionVersion) {
+        queryClient.clear();
+      }
+    };
+  }, [queryClient, sessionVersion]);
+
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+}
+
+export function Providers({ children }: { children: React.ReactNode }) {
+  const sessionVersion = useAuthStore((state) => state.sessionVersion);
+
   return (
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider
-        attribute="class"
-        defaultTheme="light"
-        enableSystem
-        disableTransitionOnChange
-      >
-        <HydrationGate>{children}</HydrationGate>
-        <Toaster position="top-right" richColors closeButton />
-      </ThemeProvider>
-    </QueryClientProvider>
+    <ThemeProvider
+      attribute="class"
+      defaultTheme="light"
+      enableSystem
+      disableTransitionOnChange
+    >
+      <HydrationGate>
+        <SessionQueryProvider key={sessionVersion} sessionVersion={sessionVersion}>
+          {children}
+        </SessionQueryProvider>
+      </HydrationGate>
+      <Toaster position="top-right" richColors closeButton />
+    </ThemeProvider>
   );
 }
