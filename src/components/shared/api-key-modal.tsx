@@ -36,11 +36,6 @@ export function ApiKeyModal({ open, onOpenChange }: ApiKeyModalProps) {
       return;
     }
 
-    if (!trimmedKey.startsWith("sk_")) {
-      toast.error("Invalid API key format. It should start with 'sk_'");
-      return;
-    }
-
     setIsValidating(true);
 
     try {
@@ -52,8 +47,8 @@ export function ApiKeyModal({ open, onOpenChange }: ApiKeyModalProps) {
 
       const result = await response.json();
 
-      if (!response.ok || !result.data) {
-        toast.error(result.error || "Invalid API key. Please check and try again.");
+      if (!response.ok || result.data === undefined) {
+        toast.error(result.error || "Failed to validate API key. Please try again.");
         return;
       }
 
@@ -61,11 +56,10 @@ export function ApiKeyModal({ open, onOpenChange }: ApiKeyModalProps) {
       storeApiKey(trimmedKey);
       setUsageStats(result.data);
 
-      toast.success(`Connected to ${result.data.planName} plan`);
+      toast.success(result.data ? `Connected to ${result.data.planName} plan` : "Connected to Zernio");
       onOpenChange(false);
       router.push("/dashboard");
-    } catch (err) {
-      console.error("API key validation error:", err);
+    } catch {
       toast.error("Failed to validate API key. Please try again.");
     } finally {
       setIsValidating(false);
@@ -92,15 +86,15 @@ export function ApiKeyModal({ open, onOpenChange }: ApiKeyModalProps) {
             <Input
               id="apiKey"
               type="password"
-              placeholder="sk_..."
+              placeholder="sk_... or zrk_..."
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               disabled={isValidating}
               autoComplete="off"
             />
             <p className="text-sm text-muted-foreground">
-              Your API key is stored locally in your browser and never sent to
-              our servers.
+              LateWiz sends your key to its server to verify it with Zernio.
+              After verification, LateWiz saves the key in your browser.
             </p>
           </div>
 
