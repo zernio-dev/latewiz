@@ -4,7 +4,7 @@ import { useMemo, useState, useRef, useEffect, createContext, useContext } from 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { PlatformIcon } from "@/components/shared";
-import { PLATFORM_NAMES, type Platform } from "@/lib/late-api";
+import { PLATFORM_NAMES } from "@/lib/late-api";
 import {
   PLATFORM_PREVIEW,
   getCharCountStatus,
@@ -35,7 +35,7 @@ function usePreviewSize() {
   return useContext(PreviewSizeContext);
 }
 
-const SUPPORTED_PREVIEWS: PreviewPlatform[] = ["twitter", "linkedin", "instagram"];
+const SUPPORTED_PREVIEWS = Object.keys(PLATFORM_PREVIEW) as PreviewPlatform[];
 
 const SYSTEM_FONT =
   "font-[-apple-system,BlinkMacSystemFont,'Segoe_UI',Roboto,'Helvetica_Neue',Arial,sans-serif]";
@@ -54,16 +54,17 @@ export function PlatformPreviews({
   selectedAccounts,
 }: PlatformPreviewsProps) {
   const [previewSize, setPreviewSize] = useState<PreviewSize>("desktop");
+  const [selectedTab, setSelectedTab] = useState<string>();
 
   const platforms = useMemo(() => {
-    const seen = new Set<Platform>();
+    const seen = new Set<PreviewPlatform>();
     return selectedAccounts.reduce<
       Array<{ platform: PreviewPlatform; account: Account }>
     >((acc, account) => {
-      const p = account.platform as Platform;
-      if (!seen.has(p) && SUPPORTED_PREVIEWS.includes(p as PreviewPlatform)) {
-        seen.add(p);
-        acc.push({ platform: p as PreviewPlatform, account });
+      const platform = SUPPORTED_PREVIEWS.find((platform) => platform === account.platform);
+      if (platform && !seen.has(platform)) {
+        seen.add(platform);
+        acc.push({ platform, account });
       }
       return acc;
     }, []);
@@ -71,12 +72,12 @@ export function PlatformPreviews({
 
   if (platforms.length === 0) return null;
 
-  const defaultTab = platforms[0].platform;
+  const activeTab = platforms.find(({ platform }) => platform === selectedTab)?.platform ?? platforms[0].platform;
 
   return (
     <PreviewSizeContext.Provider value={previewSize}>
       <div className="space-y-3">
-        <Tabs defaultValue={defaultTab}>
+        <Tabs value={activeTab} onValueChange={setSelectedTab}>
           <div className="flex items-center justify-between gap-2">
             <TabsList className="h-auto flex-wrap gap-1 bg-transparent p-0">
               {platforms.map(({ platform }) => {
@@ -137,6 +138,7 @@ function PreviewCard({
           {platform === "twitter" && <XPreview account={account} content={content} media={media} />}
           {platform === "linkedin" && <LinkedInPreview account={account} content={content} media={media} />}
           {platform === "instagram" && <InstagramPreview account={account} content={content} media={media} />}
+          {platform === "facebook" && <FacebookPreview account={account} content={content} media={media} />}
         </div>
       </div>
       {content.length > 0 && (
@@ -255,12 +257,13 @@ function MockupAvatar({ src, fallback, size, ring = false }: { src?: string; fal
 // --- Media Components ---
 
 function MediaItem({
-  src, type, fit = "cover", autoPlay = false,
+  src, type, fit = "cover", autoPlay = false, controls = false,
 }: {
   src: string;
   type: "image" | "video";
   fit?: "cover" | "contain";
   autoPlay?: boolean;
+  controls?: boolean;
 }) {
   const fitClass = fit === "contain" ? "object-contain" : "object-cover";
   if (type === "video") {
@@ -273,8 +276,11 @@ function MediaItem({
           playsInline
           autoPlay={autoPlay}
           loop={autoPlay}
+          controls={controls}
+          preload={controls ? "metadata" : undefined}
+          aria-label={controls ? "Post video preview" : undefined}
         />
-        {!autoPlay && (
+        {!autoPlay && !controls && (
           <div className="absolute inset-0 flex items-center justify-center">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-black/50">
               <svg viewBox="0 0 24 24" className="ml-0.5 h-5 w-5 text-white" fill="currentColor">
@@ -630,6 +636,42 @@ function InstagramPreview({ account, content, media }: PreviewProps) {
       <div className="px-3 pb-3">
         <span className="text-[10px] uppercase tracking-wide text-[#8E8E8E]">Just now</span>
       </div>
+    </div>
+  );
+}
+
+function FacebookPreview({ account, content, media }: PreviewProps) {
+  const previewSize = usePreviewSize();
+  const multiple = media.length > 1;
+  const mediaColumns = previewSize === "desktop" && media.length > 2 ? "grid-cols-3" : "grid-cols-2";
+
+  return (
+    <div className="space-y-3 bg-card p-4 text-card-foreground">
+      <div className="flex items-center gap-3">
+        <MockupAvatar src={account.profilePicture} fallback="var(--muted)" size={40} />
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold">{account.displayName || account.username}</p>
+          <p className="text-xs text-muted-foreground">Facebook Page</p>
+        </div>
+      </div>
+      {content.trim() && (
+        <ClampedContent
+          content={content}
+          lines={previewSize === "mobile" ? 3 : 5}
+          truncateLabel="See more"
+          truncateColor="text-muted-foreground"
+          highlightColor="text-primary"
+        />
+      )}
+      {media.length > 0 && (
+        <div className={multiple ? `grid ${mediaColumns} gap-2` : undefined}>
+          {media.map(({ url, type }, index) => (
+            <div key={index} className="aspect-video overflow-hidden rounded-md bg-muted">
+              <MediaItem src={url} type={type} fit={multiple && type === "image" ? "cover" : "contain"} controls />
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
