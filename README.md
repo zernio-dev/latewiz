@@ -4,7 +4,7 @@
 
 **Live site:** [latewiz.com](https://latewiz.com)
 
-<a href="https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fzernio-dev%2Flatewiz&env=LATE_API_KEY&envDescription=Your%20Zernio%20API%20key%20from%20zernio.com&envLink=https%3A%2F%2Fzernio.com%2Fdashboard%2Fapi-keys&project-name=latewiz&repository-name=latewiz"><img src="https://vercel.com/button" alt="Deploy with Vercel" height="32"></a>
+<a href="https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fzernio-dev%2Flatewiz&project-name=latewiz&repository-name=latewiz"><img src="https://vercel.com/button" alt="Deploy with Vercel" height="32"></a>
 <a href="https://railway.app/template/latewiz?referralCode=late"><img src="https://railway.app/button.svg" alt="Deploy on Railway" height="32"></a>
 
 ![LateWiz Screenshot](./docs/screenshot.png?v=2)
@@ -35,11 +35,8 @@ cd latewiz
 # Install dependencies
 npm install
 
-# Copy environment variables
+# Optional: copy the server environment template
 cp .env.example .env.local
-
-# Add your Zernio API key to .env.local
-# LATE_API_KEY=sk_...
 
 # Start the development server
 npm run dev
@@ -55,18 +52,16 @@ docker-compose up -d
 
 # Or build and run manually
 docker build -t latewiz .
-docker run -p 3000:3000 -e LATE_API_KEY=sk_... latewiz
+docker run -p 3000:3000 latewiz
 ```
 
 ## Configuration
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `LATE_API_KEY` | Yes* | Your Zernio API key. Get one at [zernio.com](https://zernio.com/dashboard/api-keys) |
-| `NEXT_PUBLIC_APP_URL` | No | Your app's public URL (for OAuth callbacks) |
-| `NEXT_PUBLIC_APP_NAME` | No | Custom app name (default: LateWiz) |
+| `LATE_API_KEY` | No | Optional fallback for the server API client helper |
 
-*If not set, users will be prompted to enter their own API key.
+Next.js loads `.env.local` automatically. Open LateWiz and enter your Zernio API key when prompted. The dashboard uses the key entered in the app.
 
 ## Getting a Zernio API Key
 

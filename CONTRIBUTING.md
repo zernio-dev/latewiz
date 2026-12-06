@@ -10,9 +10,9 @@ Be respectful, inclusive, and constructive. We're all here to build something gr
 
 ### Prerequisites
 
-- Node.js 18+
-- npm 9+
-- A [Zernio API key](https://zernio.com/dashboard/api-keys) for testing
+- Node.js 20.9 or newer (required by Next.js 16)
+- npm 9 or newer
+- A [Zernio API key](https://zernio.com/dashboard/api-keys) to test features that call the API
 
 ### Development Setup
 
@@ -28,17 +28,17 @@ Be respectful, inclusive, and constructive. We're all here to build something gr
    npm install
    ```
 
-4. Copy environment variables:
+4. To configure the optional server API client fallback, copy the environment template:
    ```bash
    cp .env.example .env.local
    ```
 
-5. Add your Zernio API key to `.env.local`
-
-6. Start the development server:
+5. Start the development server:
    ```bash
    npm run dev
    ```
+
+6. Open [http://localhost:3000](http://localhost:3000) and enter your Zernio API key when prompted.
 
 ## Development Guidelines
 
@@ -107,7 +107,7 @@ src/
 
 ### Key Technologies
 
-- **Next.js 14** - App Router, Server Components
+- **Next.js 16** - App Router, Server Components
 - **Tailwind CSS** - Utility-first styling
 - **shadcn/ui** - Headless UI components
 - **TanStack Query** - Server state management
