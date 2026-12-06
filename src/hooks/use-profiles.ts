@@ -26,7 +26,7 @@ export function useProfiles() {
     enabled: !!late,
   });
 
-  const profiles = query.data?.profiles;
+  const profiles = query.data?.profiles as { _id: string }[] | undefined;
   useEffect(() => {
     if (!profiles || useAuthStore.getState().sessionVersion !== sessionVersion) {
       return;
@@ -50,7 +50,7 @@ export function useProfiles() {
 export function useCurrentProfileId(): string | undefined {
   const defaultProfileId = useAppStore((state) => state.defaultProfileId);
   const { data } = useProfiles();
-  const profiles = data?.profiles;
+  const profiles = data?.profiles as { _id: string }[] | undefined;
   return (profiles?.find((profile) => profile._id === defaultProfileId) ?? profiles?.[0])?._id;
 }
 
