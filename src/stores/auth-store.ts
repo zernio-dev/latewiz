@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { useAppStore } from "./app-store";
 
 interface UsageStats {
   planName: string;
@@ -40,6 +41,7 @@ function normalizeUsageStats(stats: unknown): UsageStats | null {
 
 interface AuthState {
   apiKey: string | null;
+  sessionVersion: number;
   usageStats: UsageStats | null;
   isValidating: boolean;
   error: string | null;
@@ -54,24 +56,38 @@ interface AuthState {
 
 export const useAuthStore = create<AuthState>()(
   persist(
-    (set) => ({
-      apiKey: null,
-      usageStats: null,
-      isValidating: false,
-      error: null,
-      hasHydrated: false,
-      setApiKey: (key) => set({ apiKey: key, error: null }),
-      setUsageStats: (stats) => set({ usageStats: normalizeUsageStats(stats) }),
-      setIsValidating: (validating) => set({ isValidating: validating }),
-      setError: (error) => set({ error }),
-      setHasHydrated: (hydrated) => set({ hasHydrated: hydrated }),
-      logout: () =>
+    (set, get) => {
+      const setApiKey = (key: string | null) => {
+        const { apiKey, sessionVersion } = get();
+        if (key !== null && key === apiKey) {
+          set({ error: null });
+          return;
+        }
+
         set({
-          apiKey: null,
+          apiKey: key,
+          sessionVersion: sessionVersion + 1,
           usageStats: null,
           error: null,
-        }),
-    }),
+        });
+        useAppStore.getState().setDefaultProfileId(null);
+      };
+
+      return {
+        apiKey: null,
+        sessionVersion: 0,
+        usageStats: null,
+        isValidating: false,
+        error: null,
+        hasHydrated: false,
+        setApiKey,
+        setUsageStats: (stats) => set({ usageStats: normalizeUsageStats(stats) }),
+        setIsValidating: (validating) => set({ isValidating: validating }),
+        setError: (error) => set({ error }),
+        setHasHydrated: (hydrated) => set({ hasHydrated: hydrated }),
+        logout: () => setApiKey(null),
+      };
+    },
     {
       name: "latewiz-auth",
       partialize: (state) => ({
