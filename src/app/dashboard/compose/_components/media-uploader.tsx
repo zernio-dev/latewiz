@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useUploadMedia, type UploadedMedia, isValidMediaType } from "@/hooks";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -8,20 +8,26 @@ import { Upload, X, Image as ImageIcon, Video, Loader2 } from "lucide-react";
 
 interface MediaUploaderProps {
   media: UploadedMedia[];
-  onMediaChange: (media: UploadedMedia[]) => void;
+  onMediaChange: Dispatch<SetStateAction<UploadedMedia[]>>;
+  isUploading: boolean;
+  onUploadingChange: (isUploading: boolean) => void;
   maxFiles?: number;
 }
 
 export function MediaUploader({
   media,
   onMediaChange,
+  isUploading,
+  onUploadingChange,
   maxFiles = 10,
 }: MediaUploaderProps) {
   const [isDragging, setIsDragging] = useState(false);
   const uploadMutation = useUploadMedia();
+  const batchInProgress = useRef(false);
 
   const handleFiles = useCallback(
     async (files: FileList | File[]) => {
+      if (batchInProgress.current || files.length === 0) return;
       const fileArray = Array.from(files);
 
       // Validate file count
@@ -37,24 +43,30 @@ export function MediaUploader({
         return;
       }
 
-      // Upload files
-      for (const file of fileArray) {
-        try {
-          const uploaded = await uploadMutation.mutateAsync(file);
-          onMediaChange([...media, uploaded]);
-        } catch {
-          toast.error(`Failed to upload ${file.name}`);
+      batchInProgress.current = true;
+      onUploadingChange(true);
+      try {
+        for (const file of fileArray) {
+          try {
+            const uploaded = await uploadMutation.mutateAsync(file);
+            onMediaChange((current) => [...current, uploaded]);
+          } catch {
+            toast.error(`Failed to upload ${file.name}`);
+          }
         }
+      } finally {
+        batchInProgress.current = false;
+        onUploadingChange(false);
       }
     },
-    [media, onMediaChange, maxFiles, uploadMutation]
+    [media.length, onMediaChange, onUploadingChange, maxFiles, uploadMutation]
   );
 
   const handleDrop = useCallback(
     (e: React.DragEvent) => {
       e.preventDefault();
       setIsDragging(false);
-      handleFiles(e.dataTransfer.files);
+      void handleFiles(e.dataTransfer.files);
     },
     [handleFiles]
   );
@@ -72,14 +84,15 @@ export function MediaUploader({
   const handleInputChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       if (e.target.files) {
-        handleFiles(e.target.files);
+        void handleFiles(e.target.files);
+        e.target.value = "";
       }
     },
     [handleFiles]
   );
 
   const removeMedia = (index: number) => {
-    onMediaChange(media.filter((_, i) => i !== index));
+    onMediaChange((current) => current.filter((_, i) => i !== index));
   };
 
   return (
@@ -97,20 +110,21 @@ export function MediaUploader({
       >
         <input
           type="file"
+          aria-label="Upload media"
           accept="image/*,video/*"
           multiple
           onChange={handleInputChange}
           className="absolute inset-0 cursor-pointer opacity-0"
-          disabled={uploadMutation.isPending}
+          disabled={isUploading}
         />
         <div className="flex flex-col items-center gap-2">
-          {uploadMutation.isPending ? (
+          {isUploading ? (
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
           ) : (
             <Upload className="h-8 w-8 text-muted-foreground" />
           )}
           <p className="text-sm text-muted-foreground">
-            {uploadMutation.isPending
+            {isUploading
               ? "Uploading..."
               : "Drop files here or click to upload"}
           </p>

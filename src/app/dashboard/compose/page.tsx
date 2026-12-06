@@ -26,6 +26,7 @@ export default function ComposePage() {
   // Form state
   const [content, setContent] = useState("");
   const [media, setMedia] = useState<UploadedMedia[]>([]);
+  const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>([]);
   const [scheduleType, setScheduleType] = useState<ScheduleType>("now");
   const [scheduledDate, setScheduledDate] = useState<Date>();
@@ -45,6 +46,7 @@ export default function ComposePage() {
   const charLimit = 280;
 
   const canSubmit =
+    !isUploadingMedia &&
     selectedAccountIds.length > 0 &&
     (content.trim() || media.length > 0) &&
     !createPostMutation.isPending;
@@ -146,7 +148,12 @@ export default function ComposePage() {
               <ImageIcon className="h-4 w-4 text-muted-foreground" />
               <span className="text-sm font-medium">Media</span>
             </div>
-            <MediaUploader media={media} onMediaChange={setMedia} />
+            <MediaUploader
+              media={media}
+              onMediaChange={setMedia}
+              isUploading={isUploadingMedia}
+              onUploadingChange={setIsUploadingMedia}
+            />
           </div>
         </CardContent>
       </Card>
