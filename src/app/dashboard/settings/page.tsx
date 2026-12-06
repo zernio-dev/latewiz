@@ -4,6 +4,8 @@ import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useAuthStore, useAppStore } from "@/stores";
+import { useLanguage } from "@/hooks/use-language";
+import { languageOptions, normalizeLanguage } from "@/lib/i18n";
 import { getTimezoneOptions } from "@/lib/timezones";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -27,13 +29,14 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Key, Moon, Sun, Globe, LogOut, ExternalLink } from "lucide-react";
+import { Key, Moon, Sun, Globe, Languages, LogOut, ExternalLink } from "lucide-react";
 
 export default function SettingsPage() {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const { apiKey, usageStats, logout } = useAuthStore();
-  const { timezone, setTimezone } = useAppStore();
+  const { timezone, setTimezone, setLanguage } = useAppStore();
+  const { language, messages: { common, navigation, settings } } = useLanguage();
 
   const [showApiKey, setShowApiKey] = useState(false);
 
@@ -56,10 +59,8 @@ export default function SettingsPage() {
     <div className="mx-auto max-w-2xl space-y-4 sm:space-y-6">
       {/* Page header */}
       <div>
-        <h1 className="text-xl sm:text-2xl font-bold">Settings</h1>
-        <p className="text-muted-foreground">
-          Manage your account and preferences.
-        </p>
+        <h1 className="text-xl sm:text-2xl font-bold">{navigation.settings}</h1>
+        <p className="text-muted-foreground">{settings.description}</p>
       </div>
 
       {/* API Key */}
@@ -67,17 +68,16 @@ export default function SettingsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Key className="h-4 w-4" />
-            API Key
+            {settings.apiKey}
           </CardTitle>
-          <CardDescription>
-            Your Zernio API key is used to connect to your Zernio account.
-          </CardDescription>
+          <CardDescription>{settings.apiKeyDescription}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label>Current API Key</Label>
+            <Label htmlFor="current-api-key">{settings.currentApiKey}</Label>
             <div className="flex gap-2">
               <Input
+                id="current-api-key"
                 type={showApiKey ? "text" : "password"}
                 value={showApiKey ? apiKey || "" : maskedApiKey}
                 readOnly
@@ -87,7 +87,7 @@ export default function SettingsPage() {
                 variant="outline"
                 onClick={() => setShowApiKey(!showApiKey)}
               >
-                {showApiKey ? "Hide" : "Show"}
+                {showApiKey ? settings.hide : settings.show}
               </Button>
             </div>
           </div>
@@ -102,29 +102,29 @@ export default function SettingsPage() {
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    Manage Plan
+                    {settings.managePlan}
                     <ExternalLink className="ml-1 h-3 w-3" />
                   </a>
                 </Button>
               </div>
               <div className="mt-2 grid gap-2 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Uploads</span>
+                  <span className="text-muted-foreground">{common.uploads}</span>
                   <span>
                     {usageStats.limits.uploads < 0 ? (
-                      <>{usageStats.usage.uploads.toLocaleString()} / ∞</>
+                      <>{usageStats.usage.uploads.toLocaleString(language)} / ∞</>
                     ) : (
-                      <>{usageStats.usage.uploads.toLocaleString()} / {usageStats.limits.uploads.toLocaleString()}</>
+                      <>{usageStats.usage.uploads.toLocaleString(language)} / {usageStats.limits.uploads.toLocaleString(language)}</>
                     )}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Profiles</span>
+                  <span className="text-muted-foreground">{common.profiles}</span>
                   <span>
                     {usageStats.limits.profiles < 0 ? (
-                      <>{usageStats.usage.profiles.toLocaleString()} / ∞</>
+                      <>{usageStats.usage.profiles.toLocaleString(language)} / ∞</>
                     ) : (
-                      <>{usageStats.usage.profiles.toLocaleString()} / {usageStats.limits.profiles.toLocaleString()}</>
+                      <>{usageStats.usage.profiles.toLocaleString(language)} / {usageStats.limits.profiles.toLocaleString(language)}</>
                     )}
                   </span>
                 </div>
@@ -138,7 +138,7 @@ export default function SettingsPage() {
               target="_blank"
               rel="noopener noreferrer"
             >
-              Manage API Keys
+              {settings.manageApiKeys}
               <ExternalLink className="ml-2 h-4 w-4" />
             </a>
           </Button>
@@ -154,26 +154,50 @@ export default function SettingsPage() {
             ) : (
               <Sun className="h-4 w-4" />
             )}
-            Appearance
+            {settings.appearance}
           </CardTitle>
-          <CardDescription>
-            Customize how LateWiz looks on your device.
-          </CardDescription>
+          <CardDescription>{settings.appearanceDescription}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-2">
-            <Label>Theme</Label>
+            <Label htmlFor="theme">{settings.theme}</Label>
             <Select value={theme} onValueChange={setTheme}>
-              <SelectTrigger className="w-48">
+              <SelectTrigger id="theme" className="w-48">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="light">Light</SelectItem>
-                <SelectItem value="dark">Dark</SelectItem>
-                <SelectItem value="system">System</SelectItem>
+                <SelectItem value="light">{settings.light}</SelectItem>
+                <SelectItem value="dark">{settings.dark}</SelectItem>
+                <SelectItem value="system">{settings.system}</SelectItem>
               </SelectContent>
             </Select>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Languages className="h-4 w-4" />
+            <Label htmlFor="language" className="text-base font-semibold">
+              {settings.language}
+            </Label>
+          </CardTitle>
+          <CardDescription>{settings.languageDescription}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Select value={language} onValueChange={(value) => setLanguage(normalizeLanguage(value))}>
+            <SelectTrigger id="language" className="w-48">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {languageOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value} lang={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </CardContent>
       </Card>
 
@@ -182,17 +206,15 @@ export default function SettingsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Globe className="h-4 w-4" />
-            Timezone
+            {settings.timezone}
           </CardTitle>
-          <CardDescription>
-            Set your default timezone for scheduling posts.
-          </CardDescription>
+          <CardDescription>{settings.timezoneDescription}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-2">
-            <Label>Default Timezone</Label>
+            <Label htmlFor="default-timezone">{settings.defaultTimezone}</Label>
             <Select value={timezone} onValueChange={setTimezone}>
-              <SelectTrigger className="w-64">
+              <SelectTrigger id="default-timezone" className="w-64">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -204,7 +226,7 @@ export default function SettingsPage() {
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">
-              Current timezone: {Intl.DateTimeFormat().resolvedOptions().timeZone}
+              {settings.currentTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone)}
             </p>
           </div>
         </CardContent>
@@ -215,29 +237,24 @@ export default function SettingsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <LogOut className="h-4 w-4" />
-            Session
+            {settings.session}
           </CardTitle>
-          <CardDescription>
-            Manage your current session on this device.
-          </CardDescription>
+          <CardDescription>{settings.sessionDescription}</CardDescription>
         </CardHeader>
         <CardContent>
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button variant="outline">Sign Out</Button>
+              <Button variant="outline">{common.signOut}</Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Sign Out</AlertDialogTitle>
-                <AlertDialogDescription>
-                  This will remove your API key from this device. You&apos;ll need
-                  to enter it again to use LateWiz.
-                </AlertDialogDescription>
+                <AlertDialogTitle>{common.signOut}</AlertDialogTitle>
+                <AlertDialogDescription>{settings.signOutDescription}</AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogCancel>{common.cancel}</AlertDialogCancel>
                 <AlertDialogAction onClick={handleLogout}>
-                  Sign Out
+                  {common.signOut}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
@@ -249,16 +266,15 @@ export default function SettingsPage() {
       <Card>
         <CardContent className="pt-6">
           <div className="text-center text-sm text-muted-foreground">
-            <p>LateWiz - Your social media scheduling wizard</p>
+            <p>{settings.about}</p>
             <p className="mt-1">
-              Powered by{" "}
               <a
                 href="https://zernio.com"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="underline underline-offset-4 hover:text-foreground"
               >
-                Zernio
+                {settings.poweredBy}
               </a>
             </p>
             <p className="mt-2">
@@ -268,7 +284,7 @@ export default function SettingsPage() {
                 rel="noopener noreferrer"
                 className="underline underline-offset-4 hover:text-foreground"
               >
-                View on GitHub
+                {settings.viewOnGithub}
               </a>
               {" · "}
               <a
@@ -277,7 +293,7 @@ export default function SettingsPage() {
                 rel="noopener noreferrer"
                 className="underline underline-offset-4 hover:text-foreground"
               >
-                Report Issue
+                {settings.reportIssue}
               </a>
             </p>
           </div>

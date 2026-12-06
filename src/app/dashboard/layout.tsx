@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useTheme } from "next-themes";
 import { useAuthStore, useAppStore } from "@/stores";
 import { useProfiles } from "@/hooks";
+import { useLanguage } from "@/hooks/use-language";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -36,31 +37,31 @@ import {
 
 const navItems = [
   {
-    label: "Dashboard",
+    label: "dashboard",
     href: "/dashboard",
     icon: LayoutDashboard,
   },
   {
-    label: "Compose",
+    label: "compose",
     href: "/dashboard/compose",
     icon: PenSquare,
   },
   {
-    label: "Calendar",
+    label: "calendar",
     href: "/dashboard/calendar",
     icon: Calendar,
   },
   {
-    label: "Accounts",
+    label: "accounts",
     href: "/dashboard/accounts",
     icon: Users,
   },
   {
-    label: "Queue",
+    label: "queue",
     href: "/dashboard/queue",
     icon: ListOrdered,
   },
-];
+] as const;
 
 export default function DashboardLayout({
   children,
@@ -73,6 +74,7 @@ export default function DashboardLayout({
   const { defaultProfileId, setDefaultProfileId } = useAppStore();
   const { theme, setTheme } = useTheme();
   const { data: profilesData } = useProfiles();
+  const { language, messages: { common, navigation } } = useLanguage();
 
   const profiles = profilesData?.profiles || [];
   const currentProfile = profiles.find((p: any) => p._id === defaultProfileId) || profiles[0];
@@ -123,7 +125,7 @@ export default function DashboardLayout({
                   )}
                 >
                   <item.icon className="h-4 w-4 shrink-0" />
-                  <span>{item.label}</span>
+                  <span>{navigation[item.label]}</span>
                 </Link>
               );
             })}
@@ -142,7 +144,7 @@ export default function DashboardLayout({
             )}
           >
             <Settings className="h-4 w-4 shrink-0" />
-            <span>Settings</span>
+            <span>{navigation.settings}</span>
           </Link>
         </nav>
 
@@ -157,19 +159,19 @@ export default function DashboardLayout({
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-muted-foreground hover:text-foreground"
-                  aria-label="Open Zernio dashboard"
+                  aria-label={navigation.openZernioDashboard}
                 >
                   <ExternalLink className="h-3 w-3" />
                 </a>
               </div>
               <div className="mt-2 space-y-1">
                 <div className="flex justify-between text-[10px] text-muted-foreground">
-                  <span>Uploads</span>
+                  <span>{common.uploads}</span>
                   <span>
                     {usageStats.limits.uploads < 0 ? (
-                      <>{usageStats.usage.uploads.toLocaleString()} / ∞</>
+                      <>{usageStats.usage.uploads.toLocaleString(language)} / ∞</>
                     ) : (
-                      <>{usageStats.usage.uploads.toLocaleString()} / {usageStats.limits.uploads.toLocaleString()}</>
+                      <>{usageStats.usage.uploads.toLocaleString(language)} / {usageStats.limits.uploads.toLocaleString(language)}</>
                     )}
                   </span>
                 </div>
@@ -214,13 +216,13 @@ export default function DashboardLayout({
                       style={{ backgroundColor: currentProfile?.color || '#888' }}
                     />
                     <span className="max-w-24 truncate">
-                      {currentProfile?.name || 'Select Profile'}
+                      {currentProfile?.name || navigation.selectProfile}
                     </span>
                     <ChevronDown className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
-                  <DropdownMenuLabel>Switch Profile</DropdownMenuLabel>
+                  <DropdownMenuLabel>{navigation.switchProfile}</DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   {profiles.map((profile: any) => (
                     <DropdownMenuItem
@@ -248,7 +250,7 @@ export default function DashboardLayout({
               variant="ghost"
               size="icon"
               className="h-8 w-8"
-              aria-label="Toggle theme"
+              aria-label={navigation.toggleTheme}
               onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
             >
               {theme === "dark" ? (
@@ -263,14 +265,14 @@ export default function DashboardLayout({
                 <Button variant="ghost" size="icon" className="h-8 w-8 p-0">
                   <img
                     src={getAvatarUrl(apiKey || "user", "bottts")}
-                    alt="User avatar"
+                    alt={navigation.userAvatar}
                     className="h-7 w-7 rounded-full"
                   />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
                 <DropdownMenuLabel className="text-xs">
-                  {usageStats?.planName || 'Account'}
+                  {usageStats?.planName || navigation.account}
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild className="text-sm">
@@ -279,20 +281,20 @@ export default function DashboardLayout({
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    Zernio Dashboard
+                    {navigation.zernioDashboard}
                     <ExternalLink className="ml-auto h-3 w-3" />
                   </a>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild className="text-sm">
                   <Link href="/dashboard/settings">
                     <Settings className="mr-2 h-3 w-3" />
-                    Settings
+                    {navigation.settings}
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={handleLogout} className="text-sm text-destructive">
                   <LogOut className="mr-2 h-3 w-3" />
-                  Sign Out
+                  {common.signOut}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -318,12 +320,12 @@ export default function DashboardLayout({
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex flex-col items-center justify-center gap-1 px-3 py-2 transition-colors",
+                  "flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-center transition-colors",
                   isActive ? "text-primary" : "text-muted-foreground"
                 )}
               >
                 <item.icon className="h-5 w-5" />
-                <span className="text-[10px] font-medium">{item.label}</span>
+                <span className="text-[10px] font-medium">{navigation[item.label]}</span>
               </Link>
             );
           })}

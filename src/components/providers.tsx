@@ -3,8 +3,18 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/sonner";
-import { useState, useEffect } from "react";
-import { useAuthStore } from "@/stores";
+import { useState, useEffect, useLayoutEffect } from "react";
+import { useAppStore, useAuthStore } from "@/stores";
+
+function DocumentLanguage() {
+  const language = useAppStore((state) => state.language);
+
+  useLayoutEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
+  return null;
+}
 
 function HydrationGate({ children }: { children: React.ReactNode }) {
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
@@ -43,8 +53,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
         enableSystem
         disableTransitionOnChange
       >
-        <HydrationGate>{children}</HydrationGate>
-        <Toaster position="top-right" richColors closeButton />
+        <HydrationGate>
+          <DocumentLanguage />
+          {children}
+          <Toaster position="top-right" richColors closeButton />
+        </HydrationGate>
       </ThemeProvider>
     </QueryClientProvider>
   );

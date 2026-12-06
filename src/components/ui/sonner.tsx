@@ -9,13 +9,17 @@ import {
 } from "lucide-react"
 import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
+import { useLanguage } from "@/hooks/use-language"
 
-const Toaster = ({ ...props }: ToasterProps) => {
+const Toaster = ({ toastOptions, ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme()
+  const { messages } = useLanguage()
 
   return (
     <Sonner
       theme={theme as ToasterProps["theme"]}
+      toastOptions={{ closeButtonAriaLabel: messages.common.close, ...toastOptions }}
+      containerAriaLabel={messages.common.notifications}
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
